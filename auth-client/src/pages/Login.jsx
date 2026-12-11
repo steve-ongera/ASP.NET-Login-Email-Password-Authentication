@@ -1,22 +1,14 @@
-import { useEffect, useState } from "react";
-import { login, register, getMe, logout, errorMessage } from "../api";
+import { useState } from "react";
+import { login, register, getProfile, errorMessage } from "../api";
 
-export default function Login() {
+export default function Login({ onLogin }) {
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [user, setUser] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // If a token is already saved, check who is logged in
-  useEffect(() => {
-    if (localStorage.getItem("accessToken")) {
-      getMe().then(setUser).catch(() => logout());
-    }
-  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -31,7 +23,7 @@ export default function Login() {
         setPassword("");
       } else {
         await login(email, password);
-        setUser(await getMe());
+        onLogin(await getProfile());
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -40,33 +32,10 @@ export default function Login() {
     }
   }
 
-  function handleLogout() {
-    logout();
-    setUser(null);
-    setPassword("");
-  }
-
   function switchMode() {
     setMode(mode === "login" ? "register" : "login");
     setError("");
     setSuccess("");
-  }
-
-  if (user) {
-    return (
-      <div className="card">
-        <div className="card-icon">
-          <i className="bi bi-person-check"></i>
-        </div>
-        <h2>Welcome</h2>
-        <p className="subtitle">
-          You are logged in as <strong>{user.email}</strong>
-        </p>
-        <button className="btn-primary" onClick={handleLogout}>
-          <i className="bi bi-box-arrow-right"></i> Log out
-        </button>
-      </div>
-    );
   }
 
   return (

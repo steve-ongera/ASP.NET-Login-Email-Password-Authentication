@@ -1,6 +1,6 @@
-using System.Security.Claims;
 using AuthApi.Data;
-using Microsoft.AspNetCore.Identity;
+using AuthApi.Endpoints;
+using AuthApi.Models;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,18 +9,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
 
-// 2. Identity: email + password users, token login
+// 2. Identity with our custom AppUser
 builder.Services.AddAuthorization();
-builder.Services.AddIdentityApiEndpoints<IdentityUser>(options =>
+builder.Services.AddIdentityApiEndpoints<AppUser>(options =>
     {
         options.User.RequireUniqueEmail = true;
         options.Password.RequiredLength = 8;
-        options.Password.RequireNonAlphanumeric = false; // no symbol needed
-        options.Password.RequireUppercase = false;  
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireUppercase = false;
     })
     .AddEntityFrameworkStores<AppDbContext>();
 
-// 3. CORS so the React app (Vite on port 5173) can call the API
+// 3. CORS for the React app
 builder.Services.AddCors(options =>
     options.AddPolicy("ReactApp", policy =>
         policy.WithOrigins("http://localhost:5173")
@@ -36,17 +36,13 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseStaticFiles(); // serves wwwroot/uploads/... as http://localhost:5000/uploads/...
 app.UseCors("ReactApp");
 app.UseAuthentication();
 app.UseAuthorization();
 
 // 4. Routes
-// Gives you: POST /api/auth/register, POST /api/auth/login, POST /api/auth/refresh ...
-app.MapGroup("/api/auth").MapIdentityApi<IdentityUser>();
-
-// Protected route: only works with a valid token
-app.MapGet("/api/me", (ClaimsPrincipal user) =>
-    Results.Ok(new { email = user.Identity?.Name }))
-   .RequireAuthorization();
+app.MapGroup("/api/auth").MapIdentityApi<AppUser>();
+app.MapProfileEndpoints();
 
 app.Run();
